@@ -1,10 +1,16 @@
 param(
-	[switch]$CloseAllChrome = $true
+	[switch]$CloseAllChrome = $true,
+	[ValidateRange(0, 60)]
+	[int]$StartDelaySeconds = 0
 )
 
 # CCPOS_SCHEDULE_TIME=08:00
 
 $ErrorActionPreference = "Stop"
+
+if ($StartDelaySeconds -gt 0) {
+	Start-Sleep -Seconds $StartDelaySeconds
+}
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $logDir = Join-Path $repoRoot "logs"
@@ -138,7 +144,7 @@ try {
 
 	$statusLines = @(git status --porcelain)
 	if ($statusLines.Count -gt 0) {
-		$commitMessage = "Auto-save before 8AM shutdown ({0})" -f (Get-Date -Format "yyyy-MM-dd HH:mm")
+		$commitMessage = "Auto-save before close out ({0})" -f (Get-Date -Format "yyyy-MM-dd HH:mm")
 		git commit -m $commitMessage | Out-Null
 		Write-Log ("Created commit: {0}" -f $commitMessage)
 	}

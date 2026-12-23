@@ -1,8 +1,10 @@
 import { NavLink } from "react-router-dom";
-import { Home, Boxes, ShoppingCart, Sparkles, Users, DollarSign, Wallet, Settings, Menu, LogOut } from "lucide-react";
+import { Home, Boxes, ShoppingCart, Sparkles, Users, DollarSign, Wallet, Settings, Menu, LogOut, Power } from "lucide-react";
+import { isAxiosError } from "axios";
 import clsx from "clsx";
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { useAuth } from "../contexts/AuthContext";
+import { startCloseOut } from "../api/admin";
 
 const allLinks = [
   { to: "/", label: "Dashboard", icon: Home, roles: ["owner", "manager"] },
@@ -17,7 +19,23 @@ const allLinks = [
 
 const SideNav = () => {
   const [expanded, setExpanded] = useState(true);
+  const [closingOut, setClosingOut] = useState(false);
+  const [closeOutError, setCloseOutError] = useState("");
   const { user, logout } = useAuth();
+
+  const handleCloseOut = async () => {
+    if (!window.confirm("Close out for the day? This will close CCPOS and all Chrome windows, then stage, commit, and push all repository changes.")) return;
+
+    setClosingOut(true);
+    setCloseOutError("");
+    try {
+      await startCloseOut();
+    } catch (error) {
+      const detail = isAxiosError(error) ? error.response?.data?.detail : null;
+      setCloseOutError(typeof detail === "string" ? detail : "Could not start close out. Please try again.");
+      setClosingOut(false);
+    }
+  };
   
   // Filter links based on user role
   const links = useMemo(() => {
@@ -67,21 +85,38 @@ const SideNav = () => {
 
       <nav className="mt-4 flex flex-1 flex-col gap-1 px-3">
         {links.map(({ to, label, icon: Icon }) => (
-          <NavLink
-            key={to}
-            to={to}
-            className={({ isActive }) =>
-              clsx(
-                "flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-medium transition",
-                isActive
-                  ? "bg-gradient-to-r from-accent/20 to-transparent text-accent"
-                  : "text-white/60 hover:bg-white/5 hover:text-white"
-              )
-            }
-          >
-            <Icon size={18} />
-            {expanded && <span>{label}</span>}
-          </NavLink>
+          <Fragment key={to}>
+            <NavLink
+              to={to}
+              className={({ isActive }) =>
+                clsx(
+                  "flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-medium transition",
+                  isActive
+                    ? "bg-gradient-to-r from-accent/20 to-transparent text-accent"
+                    : "text-white/60 hover:bg-white/5 hover:text-white"
+                )
+              }
+            >
+              <Icon size={18} />
+              {expanded && <span>{label}</span>}
+            </NavLink>
+            {to === "/cash-register" && (
+              <>
+                <button
+                  type="button"
+                  onClick={handleCloseOut}
+                  disabled={closingOut}
+                  title="Close out for the day"
+                  aria-label="Close out for the day"
+                  className="flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-sm font-medium text-rose-300 transition hover:bg-white/5 disabled:opacity-50"
+                >
+                  <Power size={18} />
+                  {expanded && <span>{closingOut ? "Closing out..." : "Close out"}</span>}
+                </button>
+                {closeOutError && <p role="alert" className="mt-2 text-xs text-rose-300">{closeOutError}</p>}
+              </>
+            )}
+          </Fragment>
         ))}
       </nav>
 

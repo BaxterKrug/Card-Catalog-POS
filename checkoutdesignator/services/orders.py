@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from sqlalchemy.orm import selectinload
 from sqlmodel import Session, select
 
 from ..exceptions import NotFoundError, ValidationError
@@ -39,13 +40,12 @@ def get_order_or_raise(session: Session, order_id: int) -> Order:
 
 
 def list_orders(session: Session) -> list[Order]:
-    statement = select(Order).order_by(getattr(Order, "created_at").desc())
-    orders = list(session.exec(statement).all())
-    # Explicitly load items and payments for each order
-    for order in orders:
-        _ = order.items
-        _ = order.payments
-    return orders
+    statement = (
+        select(Order)
+        .options(selectinload(Order.items), selectinload(Order.payments))
+        .order_by(getattr(Order, "created_at").desc())
+    )
+    return list(session.exec(statement).all())
 
 
 def add_order_item(session: Session, order_id: int, payload: OrderItemCreate) -> OrderItem:
